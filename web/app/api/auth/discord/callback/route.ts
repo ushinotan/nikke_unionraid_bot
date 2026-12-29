@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { applyLogin, getSession } from "@/lib/session";
 import { fetchFromBackend } from "@/lib/backend-client";
 import type { GuildsResponse } from "@/lib/api-types";
 import { getPublicOrigin } from "@/lib/origin";
@@ -133,29 +133,20 @@ export async function GET(request: NextRequest) {
       userGuilds = userGuilds.concat(nextPage);
     }
 
-    const userGuildIds = userGuilds.map((g) => g.id);
-
     const backendGuilds = await fetchFromBackend<GuildsResponse>("/api/guilds");
     const registeredGuildIds = backendGuilds.guilds.map((g) => g.guildId);
 
-    const intersectedGuildIds = userGuildIds.filter((gid) =>
-      registeredGuildIds.includes(gid)
-    );
-
     const intersectedGuilds = userGuilds
-      .filter((g) => intersectedGuildIds.includes(g.id))
-      .map((g) => ({ id: g.id, name: g.name, icon: g.icon }));
+      .filter((g) => registeredGuildIds.includes(g.id))
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        icon: g.icon,
+        owner: g.owner,
+        permissions: g.permissions,
+      }));
 
-    session.userId = user.id;
-    session.guildIds = intersectedGuildIds;
-    session.guilds = intersectedGuilds;
-
-    if (
-      session.selectedGuildId &&
-      !intersectedGuildIds.includes(session.selectedGuildId)
-    ) {
-      delete session.selectedGuildId;
-    }
+    applyLogin(session, { userId: user.id, guilds: intersectedGuilds });
 
     await session.save();
 

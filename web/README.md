@@ -146,6 +146,32 @@ Next.js BFF が提供する API エンドポイント：
 
 データエンドポイントは Spring Boot API へのプロキシとして動作します。
 
+### 書き込み系エンドポイントの権限チェック
+
+Spring Boot API は BFF からのリクエストをそのまま信用するため、書き込みを行う API Route では
+**バックエンドに転送する前に必ず** `requireRaidEditPermission`（`lib/raid-authorization.ts`）で権限を確認してください。
+画面でボタンを隠すのは補助であり、防御には使いません。
+
+```ts
+const session = await getSession();
+const auth = await requireRaidEditPermission(session, raidId, { kind: "privileged" });
+// 参加者・3T 報告なら { kind: "participant", targetUserId }
+if (!auth.ok) return auth.response; // 401 / 400 / 403（FORBIDDEN / REAUTH_REQUIRED）/ 404
+```
+
+- 判定にはセッションの `userId` / `guildIds` / `guilds` / `loggedInAt` と、バックエンドから取得したレイドのギルド ID を使います（クライアントから送られたユーザー ID・ギルド ID は使いません）
+- `privileged`: 特権ユーザー（オーナー / `ADMINISTRATOR` / `MANAGE_GUILD`）のみ
+- `participant`: `checkParticipantEdit` で判定（本人は進行中レイドのみ、特権ユーザーは終了済みを含め全員分）
+- 所属していないギルドのレイドは常に 403
+- 権限情報（オーナー / 権限ビット）はログイン時にセッションへ保存し、`loggedInAt` から `PRIVILEGE_MAX_AGE_MS`（`lib/permissions.ts`、1 日）を過ぎると特権ユーザーとして扱いません（`loggedInAt` が無い古いセッション、`MAX_CLOCK_SKEW_MS`（5 分）を超えて未来の `loggedInAt` も同様）。権限を外されたユーザーは最大 1 日で特権を失います
+- 期限切れで拒否したときは 403 `{ error: "REAUTH_REQUIRED" }` を返します。「再ログインで解決する可能性がある」という意味で、権限が古い一般メンバーにも返ります（終了済みレイドの本人分の操作も含む）。再ログイン後に権限が無ければ `FORBIDDEN` になります
+- セッションの値を自分で組み立てる場合（テストなど）は `loggedInAt` を忘れずに入れてください。無いと常に期限切れ扱いになり、特権ユーザーも `REAUTH_REQUIRED` になります
+- `participant` の `targetUserId` は、**実際に書き込むレコードの持ち主**から取ってください
+  - 自分の分を作成・更新するルートでは、`targetUserId` もバックエンドに送るユーザー ID も `auth.userId` を使う
+  - レコード ID（participantId / reportId など）で操作するルートでは、バックエンドから取得したそのレコードの `userId` を `targetUserId` にする
+  - リクエストボディのユーザー ID で判定し、別のレコード ID を転送すると、権限チェックを通ったまま他人のレコードを書き換えられてしまいます
+- バックエンドに書き込みを転送するときは、パスパラメータではなく `auth.raid.id` を raidId に使ってください（確認したレイドと書き込むレイドを一致させるため）
+
 ## 認証フロー
 
 1. ユーザーが保護されたページ（例: `/raids`）にアクセス
@@ -155,7 +181,7 @@ Next.js BFF が提供する API エンドポイント：
 5. BFF が認可コードをアクセストークンに交換（サーバーサイドのみ）
 6. Discord API から `/users/@me` と `/users/@me/guilds` を取得
 7. Spring Boot API の `/api/guilds` と突き合わせて、登録済みギルドのみに絞り込み
-8. httpOnly + SameSite の暗号化セッションクッキーに `userId` と `guildIds` を保存
+8. httpOnly + SameSite の暗号化セッションクッキーに `userId`、`guildIds`、`guilds`、`loggedInAt`（権限の取得時刻）を保存
 9. `/raids` にリダイレクト
 
 **セキュリティ対策:**

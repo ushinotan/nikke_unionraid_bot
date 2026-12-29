@@ -82,3 +82,44 @@ data class ErrorResponse(
     val message: String,
     val timestamp: OffsetDateTime = OffsetDateTime.now()
 )
+
+/**
+ * ギルドメンバー一覧レスポンス
+ */
+data class GuildMembersResponse(
+    val members: List<GuildMemberDto>,
+    val truncated: Boolean
+)
+
+/**
+ * ギルドメンバー情報
+ */
+data class GuildMemberDto(
+    val userId: String,
+    val displayName: String,
+    val avatarUrl: String
+)
+
+/**
+ * 3T 報告のレスポンス
+ */
+data class ThreeTurnReportResponse(
+    val alreadyReported: Boolean,
+    val participantRegistered: Boolean
+)
+
+/**
+ * 3T 報告取り消しのレスポンス
+ */
+data class ThreeTurnCancelResponse(
+    val cancelledDifficulties: List<String>,
+    val participantRemoved: Boolean
+)
+
+/**
+ * 参加取り消しのレスポンス
+ */
+data class ParticipationCancelResponse(
+    val participantRemoved: Boolean,
+    val removedReportCount: Long
+)

@@ -140,6 +140,99 @@ open class RaidParticipantRepositoryIntegrationTest(
         assertEquals(now.toInstant(), participant.joinedAt?.toInstant())
     }
 
+    @Test
+    fun `参加者の条件付き登録_新規は1を返しスコア0と渡したjoinedAtで登録される`() {
+        val now = OffsetDateTime.now()
+        val raid = createRaid(70_092_001L, now)
+
+        val inserted = raidParticipantRepository.insertParticipantIfAbsent(
+            RaidParticipant(raidId = raid.id, userId = 92_000_001L, username = "new-user", score = 0, joinedAt = now)
+        )
+
+        assertEquals(1L, inserted)
+        val participant = raidParticipantRepository.findParticipantsByRaidId(raid.id).single()
+        assertEquals("new-user", participant.username)
+        assertEquals(0, participant.score)
+        assertEquals(
+            now.toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS),
+            participant.joinedAt?.toInstant()?.truncatedTo(java.time.temporal.ChronoUnit.MILLIS),
+        )
+    }
+
+    @Test
+    fun `参加者の条件付き登録_既存の参加者がいると0を返しユーザー名とスコアは変わらない`() {
+        val now = OffsetDateTime.now()
+        val raid = createRaid(70_092_002L, now)
+        insertParticipant(raid.id, 92_000_002L, "manual", 1234, now)
+
+        val inserted = raidParticipantRepository.insertParticipantIfAbsent(
+            RaidParticipant(raidId = raid.id, userId = 92_000_002L, username = "auto", score = 0, joinedAt = now.plusHours(1))
+        )
+
+        assertEquals(0L, inserted)
+        val participant = raidParticipantRepository.findParticipantsByRaidId(raid.id).single()
+        assertEquals("manual", participant.username)
+        assertEquals(1234, participant.score)
+    }
+
+    @Test
+    fun `参加者の削除_対象のユーザーだけ消え他ユーザーと他レイドの同じユーザーは残る`() {
+        val now = OffsetDateTime.now()
+        val raid = createRaid(70_092_003L, now)
+        val otherRaid = createRaid(70_092_004L, now)
+        insertParticipant(raid.id, 92_000_003L, "target", 100, now)
+        insertParticipant(raid.id, 92_000_004L, "other", 200, now)
+        insertParticipant(otherRaid.id, 92_000_003L, "target-other-raid", 300, now)
+
+        val deleted = raidParticipantRepository.deleteParticipant(raid.id, 92_000_003L)
+
+        assertEquals(1L, deleted)
+        assertEquals(listOf(92_000_004L), raidParticipantRepository.findParticipantsByRaidId(raid.id).map { it.userId })
+        assertEquals(1, raidParticipantRepository.findParticipantsByRaidId(otherRaid.id).size)
+        assertEquals(0L, raidParticipantRepository.deleteParticipant(raid.id, 92_000_003L))
+    }
+
+    @Test
+    fun `参加者の1件取得_あれば返り他ユーザーと他レイドは返さず無ければnull`() {
+        val now = OffsetDateTime.now()
+        val raid = createRaid(70_093_001L, now)
+        val otherRaid = createRaid(70_093_002L, now)
+        insertParticipant(raid.id, 93_000_001L, "target", 100, now)
+        insertParticipant(otherRaid.id, 93_000_002L, "other-raid", 200, now)
+
+        val found = raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 93_000_001L)
+
+        assertEquals("target", found?.username)
+        assertEquals(100, found?.score)
+        assertNull(raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 93_000_002L))
+        assertNull(raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 93_000_999L))
+    }
+
+    @Test
+    fun `スコア更新_対象のスコアだけ変わりユーザー名と参加時刻は変わらず1を返す`() {
+        val now = OffsetDateTime.now()
+        val raid = createRaid(70_093_003L, now)
+        insertParticipant(raid.id, 93_000_003L, "target", 100, now)
+        insertParticipant(raid.id, 93_000_004L, "other", 200, now)
+        val before = raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 93_000_003L)!!
+
+        val updated = raidParticipantRepository.updateParticipantScore(raid.id, 93_000_003L, 999)
+
+        assertEquals(1L, updated)
+        val after = raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 93_000_003L)!!
+        assertEquals(999, after.score)
+        assertEquals("target", after.username)
+        assertEquals(before.joinedAt?.toInstant(), after.joinedAt?.toInstant())
+        assertEquals(200, raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 93_000_004L)?.score)
+    }
+
+    @Test
+    fun `スコア更新_参加者でなければ0を返す`() {
+        val raid = createRaid(70_093_004L, OffsetDateTime.now())
+
+        assertEquals(0L, raidParticipantRepository.updateParticipantScore(raid.id, 93_000_005L, 10))
+    }
+
     private fun createRaid(guildId: Long, now: OffsetDateTime): UnionRaid {
         guildRepository.insertGuild(
             Guild(
