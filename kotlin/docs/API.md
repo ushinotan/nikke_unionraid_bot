@@ -281,6 +281,7 @@ bot が参加しているギルドのメンバー一覧を取得する（bot / s
 ボディ: `{ "userId": "123456789012345678", "username": "名前", "difficulty": "normal" }`（`difficulty` は `normal` | `hard`）
 
 未参加なら score 0 で参加者にも登録する。既存参加者の `username`・`score`・`joinedAt` は変えない。
+報告済みなら、保存済みの報告の `username`・`reportedAt` も変えない（Discord のボタンからの再報告は、これまでどおり報告時刻を更新する）。
 
 - `200`: `{ "alreadyReported": false, "participantRegistered": true }`（報告済みなら `alreadyReported: true`）
 - `400` / `404`: レイドが無い

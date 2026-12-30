@@ -114,9 +114,14 @@ export function handleBackendError(error: unknown): NextResponse {
   );
 }
 
+/**
+ * Discord の ID（ユーザー・ギルドなど）の形式を検証する。
+ * 先頭の 0 は拒否する。ここでは ID を文字列で比べるが、bot は数値に変換するため、
+ * 許すと「別の ID」として権限や本人の判定を通ったあと、同じ ID として扱われてしまう。
+ */
 export function validateSnowflakeId(id: string, paramName: string): string | null {
-  if (!/^\d+$/.test(id)) {
-    return `Invalid ${paramName} format: must be numeric`;
+  if (!/^[1-9]\d*$/.test(id)) {
+    return `Invalid ${paramName} format: must be numeric without leading zeros`;
   }
   return null;
 }

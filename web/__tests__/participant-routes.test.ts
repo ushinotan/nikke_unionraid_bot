@@ -203,6 +203,12 @@ describe("参加者・3T 報告の書き込みルート", () => {
         });
       });
 
+      it("自分の userId の先頭に 0 を付けて代理登録に見せかけると 400", async () => {
+        const { status } = await post(loggedInNow(privilegedMember), { userId: `0${SELF}`, username: "別人の名前", ...input });
+        assert.strictEqual(status, 400);
+        assert.deepStrictEqual(backend.writes, []);
+      });
+
       it("代理登録で username が無い・空なら 400", async () => {
         for (const username of [undefined, "", "  ", 1]) {
           const { status } = await post(loggedInNow(privilegedMember), { userId: OTHER, username, ...input });
