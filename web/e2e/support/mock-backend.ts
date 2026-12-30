@@ -1,4 +1,5 @@
-// bot (Kotlin) API のモックサーバー。状態を持たず、応答はパスだけで決まる。
+// bot (Kotlin) API のモックサーバー。
+// 参加者・3T 報告の書き込みだけをメモリに保持する（起動し直すと消える）。それ以外の応答はパスだけで決まる。
 // 実行: node --import tsx e2e/support/mock-backend.ts
 import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
@@ -8,19 +9,15 @@ import {
   GUILD_ERROR,
 } from "./constants";
 import { guildsResponse, raidDetails, raidsByGuild } from "./mock-data";
+import { handleRaidWrite } from "./mock-raid-writes";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 }
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   const path = new URL(req.url ?? "/", "http://mock").pathname;
-
-  if (req.method !== "GET") {
-    sendJson(res, 405, { error: "METHOD_NOT_ALLOWED", message: "read-only mock" });
-    return;
-  }
 
   if (path === "/health") {
     sendJson(res, 200, { status: "ok" });
@@ -30,6 +27,14 @@ const server = createServer((req, res) => {
   if (path.startsWith("/api/")) {
     if (req.headers["x-internal-api-token"] !== E2E_INTERNAL_API_TOKEN) {
       sendJson(res, 401, { error: "UNAUTHORIZED", message: "invalid internal token" });
+      return;
+    }
+
+    if (req.method !== "GET") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const { status, body } = handleRaidWrite(req.method ?? "", path, raw ? JSON.parse(raw) : {});
+      sendJson(res, status, body);
       return;
     }
 

@@ -34,4 +34,24 @@ export const RAID_A1 = { id: 101, name: "E2E レイド Alpha-1" };
 export const RAID_A2 = { id: 102, name: "E2E レイド Alpha-2" };
 export const RAID_B1 = { id: 201, name: "E2E レイド Beta-1" };
 
+/**
+ * 編集のテスト用レイド（すべてギルド A）。モックは書き込みをレイドごとに保持し、テストは並列に走るため、
+ * 書き込むテストは 1 つにつき 1 レイドを専有する（使い回さない）。
+ */
+export const EDIT_RAIDS = {
+  self: { id: 301, name: "E2E 編集 本人", finished: false },
+  selfReport: { id: 302, name: "E2E 編集 本人の報告", finished: false },
+  privileged: { id: 303, name: "E2E 編集 特権", finished: true },
+  mobile: { id: 305, name: "E2E 編集 スマホ", finished: false },
+  /** 読み取りだけ */
+  readOnly: { id: 306, name: "E2E 編集 閲覧", finished: false },
+  /** 読み取りだけ（終了済み） */
+  finished: { id: 307, name: "E2E 編集 終了済み", finished: true },
+} as const;
+
 export const USER_ID = "900000000000000100";
+/** セッションの表示名（本人が登録するときに BFF が使う） */
+export const USER_NAME = "E2E 本人";
+
+/** 編集のテスト用レイドに最初から参加しているメンバー（NORMAL を 3T 報告済み） */
+export const JOINED_MEMBER = { id: "900000000000000101", name: "E2E 参加済みメンバー" };

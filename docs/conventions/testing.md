@@ -79,8 +79,8 @@ cd web && npm run test:e2e
 - 初回は `npx playwright install chromium`（CI は `--with-deps` 付き）。CI のジョブは `pr-test.yml` の `web-e2e`。
 - ポート: web は `3100`、モックバックエンドは `18080`。ぶつかるときは `E2E_PORT` / `E2E_BACKEND_PORT` で変える。
 - `npm run test:e2e` は `npm run build && npm run start` を走らせるので、手元では `web/.next` が作り直される。`output: "standalone"` のため `next start` は警告を出すが、動作に問題はない。
-- モックバックエンドは本物の `node:http` サーバー（`e2e/support/mock-backend.ts`）。Next.js のサーバー側 `fetch` は `page.route` で横取りできないため。
-- ログイン状態は `e2e/support/session.ts` のクッキー生成で作る。ペルソナは `member`（ログイン済み）と `anonymous`（クッキーなし）など。
+- モックバックエンドは本物の `node:http` サーバー（`e2e/support/mock-backend.ts`）。Next.js のサーバー側 `fetch` は `page.route` で横取りできないため。参加者・3T 報告の書き込みはメモリに保持するので、書き込むテストは 1 つにつき `EDIT_RAIDS` のレイドを 1 つ専有する（テストは並列に走る）。
+- ログイン状態は `e2e/support/session.ts` のクッキー生成で作る。ペルソナは `member`（ログイン済み）、`manager`（特権）と `anonymous`（クッキーなし）など。
 - `discord.com` は Chromium の `--host-resolver-rules=MAP discord.com ~NOTFOUND` で名前解決を止めている（リダイレクト先は `page.route` で止められない）。
 - リダイレクトの `Location` は相対パスで返る（307）。URL 全体ではなくパスで比較する。
 - 証跡: `EVIDENCE_MODE=1`（任意で `SLOW_MO`）でスクリーンショット・動画・トレースを常に残し、解像度は 1920x1080。通常は失敗時のみ。

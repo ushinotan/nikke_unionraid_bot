@@ -155,10 +155,13 @@ export function Spinner({ label = "読み込み中..." }: { label?: string }) {
 }
 
 export const primaryButtonClass =
-  "inline-flex items-center justify-center h-9 px-4 rounded bg-primary hover:bg-primary-strong text-white text-sm font-bold transition-colors";
+  "inline-flex items-center justify-center h-9 px-4 rounded bg-primary hover:bg-primary-strong text-white text-sm font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none";
 
 export const secondaryButtonClass =
-  "inline-flex items-center justify-center h-9 px-4 rounded border border-line bg-surface hover:bg-surface-sub text-ink-sub text-sm font-medium transition-colors";
+  "inline-flex items-center justify-center h-9 px-4 rounded border border-line bg-surface hover:bg-surface-sub text-ink-sub text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none";
+
+export const dangerButtonClass =
+  "inline-flex items-center justify-center h-9 px-4 rounded border border-hard bg-surface hover:bg-hard-soft text-hard-ink text-sm font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none";
 
 export function formatDateTime(dateString: string): string {
   const date = new Date(dateString);
