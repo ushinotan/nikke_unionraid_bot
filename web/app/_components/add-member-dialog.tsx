@@ -53,6 +53,7 @@ export function AddMemberDialog({
   const [state, setState] = useState<SearchState>({ status: "loading" });
   const [selected, setSelected] = useState<GuildMemberDto | null>(null);
   const [added, setAdded] = useState<GuildMemberDto | null>(null);
+  const [addedCount, setAddedCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,6 +78,7 @@ export function AddMemberDialog({
     const { userId, displayName } = selected;
     if (await editor.run({ type: "register", userId, username: displayName, score })) {
       setAdded(selected);
+      setAddedCount((count) => count + 1);
       setSelected(null);
     }
   };
@@ -155,8 +157,8 @@ export function AddMemberDialog({
 
       <p className="text-sm text-ink-sub break-words">選択中: {selected?.displayName ?? "なし"}</p>
       <ScoreForm
-        // 1 人登録するごとに入力欄を初期値へ戻す
-        key={added?.userId ?? "first"}
+        // 登録が成功したときだけ入力欄を初期値へ戻す（失敗したら入力を残す）
+        key={addedCount}
         initialScore={0}
         submitLabel="登録する"
         disabled={editor.busy || !selected}

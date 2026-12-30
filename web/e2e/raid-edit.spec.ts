@@ -124,6 +124,31 @@ test("特権ユーザーはメンバー一覧から検索して代理登録で�
   await expect(row(page, NEW_MEMBER.name)).toContainText("777");
 });
 
+test("代理登録で 2 人目の登録が失敗しても、入力したスコアは残る", async ({ page, loginAs }) => {
+  await loginAs("manager");
+  await openRaid(page, EDIT_RAIDS.addMemberRetry);
+  await page.getByRole("button", { name: "メンバーを追加" }).click();
+  const dialog = page.getByRole("dialog", { name: "メンバーを追加" });
+
+  await dialog.getByRole("radio", { name: USER_NAME }).check();
+  await dialog.getByLabel("スコア").fill("100");
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  await expect(dialog.getByRole("status")).toContainText(`${USER_NAME} を登録しました`);
+  await expect(dialog.getByLabel("スコア")).toHaveValue("0");
+
+  await page.route("**/participants", (route) => route.fulfill({ status: 503, json: { error: "BACKEND_ERROR" } }), {
+    times: 1,
+  });
+  await dialog.getByRole("radio", { name: NEW_MEMBER.name }).check();
+  await dialog.getByLabel("スコア").fill("500");
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("操作に失敗しました");
+  await expect(dialog.getByLabel("スコア")).toHaveValue("500");
+
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  await expect(row(page, NEW_MEMBER.name)).toContainText("500");
+});
+
 test("操作が拒否されると理由を表示し、権限情報が古ければ再ログインを案内する", async ({ page, loginAs }) => {
   await loginAs("manager");
   await openRaid(page, EDIT_RAIDS.finished);

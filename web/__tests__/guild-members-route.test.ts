@@ -79,6 +79,13 @@ describe("GET /api/guilds/[guildId]/members", () => {
   it("guildId が数字でなければ 400", () =>
     assertRejected(loggedInNow(privilegedMember), { status: 400, error: "BAD_REQUEST" }, "", "abc"));
 
+  it("bot がメンバーを読み込む時間（最大 10 秒）より長く待つ", async (t) => {
+    const setTimeoutSpy = t.mock.method(global, "setTimeout");
+    await get(loggedInNow(privilegedMember));
+    const delays = setTimeoutSpy.mock.calls.map((call) => call.arguments[1] ?? 0);
+    assert.ok(Math.max(...delays) > 10_000, `待ち時間: ${delays}`);
+  });
+
   it("bot API の 503 をそのまま返す", async () => {
     backend.respond("GET", PATH, { status: 503, body: { error: "SERVICE_UNAVAILABLE", message: "x" } });
     assert.strictEqual((await get(loggedInNow(privilegedMember))).status, 503);

@@ -43,6 +43,7 @@ export const EDIT_RAIDS = {
   selfReport: { id: 302, name: "E2E 編集 本人の報告", finished: false },
   privileged: { id: 303, name: "E2E 編集 特権", finished: true },
   addMember: { id: 304, name: "E2E 編集 代理登録", finished: true },
+  addMemberRetry: { id: 308, name: "E2E 編集 代理登録の再試行", finished: false },
   mobile: { id: 305, name: "E2E 編集 スマホ", finished: false },
   /** 読み取りだけ */
   readOnly: { id: 306, name: "E2E 編集 閲覧", finished: false },
