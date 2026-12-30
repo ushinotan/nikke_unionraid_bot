@@ -119,6 +119,32 @@ class RaidApiControllerWriteTest(
     }
 
     @Test
+    fun `POST reports - 報告済みなら保存済みの名前と報告時刻を上書きしない`() {
+        val raid = createRaid(70_093_220L)
+        val reportedAt = OffsetDateTime.parse("2026-01-02T03:04:05Z")
+        raidReportRepository.saveRaidReport(
+            RaidReport(
+                raidId = raid.id,
+                userId = 300000020L,
+                username = "ニックネームA",
+                difficulty = "hard",
+                reportedAt = reportedAt,
+            ),
+        )
+
+        postJson("/api/raids/${raid.id}/reports", """{"userId":"300000020","username":"グローバル名","difficulty":"hard"}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.alreadyReported").value(true))
+            .andExpect(jsonPath("$.participantRegistered").value(true))
+
+        val report = raidReportRepository.findRaidReportsByRaidIdAndUserId(raid.id, 300000020L).single()
+        assertEquals("ニックネームA", report.username)
+        assertEquals(reportedAt.toInstant(), report.reportedAt?.toInstant())
+        // 参加者の行が無い過去の報告では、参加者も報告と同じ名前で登録する
+        assertEquals("ニックネームA", raidParticipantRepository.findParticipantByRaidIdAndUserId(raid.id, 300000020L)?.username)
+    }
+
+    @Test
     fun `DELETE reports - 最後の報告の取り消しで参加者も消える`() {
         val raid = createRaid(70_093_206L)
         postJson("/api/raids/${raid.id}/reports", """{"userId":"300000006","username":"n","difficulty":"normal"}""")

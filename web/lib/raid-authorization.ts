@@ -48,11 +48,13 @@ function forbidden(message: string): NextResponse {
  * 権限情報（owner / permissions）が古いため特権として扱えないときの 403。
  * ログイン自体は有効なので 401 ではなく 403 にし、error で再ログインが必要なことを区別する。
  */
-function reauthRequired(): NextResponse {
+export function reauthRequired(
+  message = "Permission information is outdated. Please log in again"
+): NextResponse {
   return NextResponse.json(
     {
       error: "REAUTH_REQUIRED",
-      message: "Permission information is outdated. Please log in again",
+      message,
     },
     { status: 403 }
   );

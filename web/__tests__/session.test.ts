@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert";
-import { applyLogin, getSessionOptions, type SessionData } from "../lib/session";
+import { applyLogin, discordDisplayName, getSessionOptions, type SessionData } from "../lib/session";
 
 const ENV_KEYS = ["APP_BASE_URL", "DISCORD_REDIRECT_URI", "SESSION_SECRET", "NODE_ENV"] as const;
 
@@ -84,10 +84,11 @@ describe("applyLogin", () => {
 
   it("ユーザー・ギルド情報と loggedInAt（ログイン時刻）を入れる", () => {
     const session: SessionData = {};
-    applyLogin(session, { userId: "900000000000000001", guilds: [guild] }, NOW);
+    applyLogin(session, { userId: "900000000000000001", displayName: "表示名", guilds: [guild] }, NOW);
 
     assert.deepStrictEqual(session, {
       userId: "900000000000000001",
+      displayName: "表示名",
       guildIds: [guild.id],
       guilds: [guild],
       loggedInAt: NOW,
@@ -96,22 +97,34 @@ describe("applyLogin", () => {
 
   it("再ログインで loggedInAt を新しい時刻に更新する", () => {
     const session: SessionData = { loggedInAt: NOW - 2 * 24 * 60 * 60 * 1000 };
-    applyLogin(session, { userId: "900000000000000001", guilds: [guild] }, NOW);
+    applyLogin(session, { userId: "900000000000000001", displayName: "表示名", guilds: [guild] }, NOW);
 
     assert.strictEqual(session.loggedInAt, NOW);
   });
 
   it("選択中のギルドに所属しなくなっていたら選択を解除する", () => {
     const session: SessionData = { selectedGuildId: "222222222222222222" };
-    applyLogin(session, { userId: "900000000000000001", guilds: [guild] }, NOW);
+    applyLogin(session, { userId: "900000000000000001", displayName: "表示名", guilds: [guild] }, NOW);
 
     assert.strictEqual(session.selectedGuildId, undefined);
   });
 
   it("選択中のギルドに所属していれば選択を残す", () => {
     const session: SessionData = { selectedGuildId: guild.id };
-    applyLogin(session, { userId: "900000000000000001", guilds: [guild] }, NOW);
+    applyLogin(session, { userId: "900000000000000001", displayName: "表示名", guilds: [guild] }, NOW);
 
     assert.strictEqual(session.selectedGuildId, guild.id);
+  });
+});
+
+describe("discordDisplayName", () => {
+  it("グローバル名があればそれを使う", () => {
+    assert.strictEqual(discordDisplayName({ username: "user", global_name: "表示名" }), "表示名");
+  });
+
+  it("グローバル名が無い・空白だけならユーザー名を使う", () => {
+    for (const global_name of [undefined, null, "", "  "]) {
+      assert.strictEqual(discordDisplayName({ username: "user", global_name }), "user");
+    }
   });
 });
