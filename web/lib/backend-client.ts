@@ -21,14 +21,16 @@ export class BackendError extends Error {
   }
 }
 
+/** timeoutMs は、bot 側の処理が既定（BACKEND_TIMEOUT_MS）より長くかかりうる API でだけ指定する */
 export async function fetchFromBackend<T>(
   path: string,
-  init?: RequestInit
+  init?: RequestInit,
+  { timeoutMs = BACKEND_TIMEOUT_MS }: { timeoutMs?: number } = {}
 ): Promise<T> {
   const url = `${BACKEND_URL}${path}`;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), BACKEND_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const headers = new Headers(init?.headers);

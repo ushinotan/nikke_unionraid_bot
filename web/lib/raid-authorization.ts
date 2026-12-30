@@ -95,6 +95,23 @@ export function authorizeRaidEdit(
   );
 }
 
+/**
+ * ギルド単位の操作（メンバー一覧の取得など）を特権ユーザーだけに許可する。
+ * 許可するなら null、拒否するならそのまま返せるエラーレスポンスを返す。
+ * guildId は、バックエンドに渡して実際に操作するギルドの ID を渡すこと。
+ */
+export function authorizeGuildPrivilege(
+  session: RaidEditSession,
+  guildId: string,
+  now: number = Date.now()
+): NextResponse | null {
+  if (!session.userId) return unauthorized();
+  if (!session.guildIds?.includes(guildId)) {
+    return forbidden("Access to this guild is not allowed");
+  }
+  return toResponse(checkPrivilege(session, guildId, now), "Privileged permission is required");
+}
+
 function toResponse(
   check: PermissionCheck,
   forbiddenMessage: string

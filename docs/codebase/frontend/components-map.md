@@ -13,6 +13,7 @@
 | `dialog.tsx` | `Dialog`、`ConfirmDialog` | `<dialog>` のモーダルと確認ダイアログ。表示中だけマウントする |
 | `edit-form.tsx` | `ScoreForm`、`EditErrorMessage`、`ErrorMessage`、`LoginLink`、`inputClass` | スコア入力とエラー表示 |
 | `participant-editor.tsx` | `JoinPanel`、`EditMemberDialog` | 本人の参加登録、1 人分の編集 |
+| `add-member-dialog.tsx` | `AddMemberDialog` | メンバー一覧からの代理登録 |
 | `use-now.ts` | `useNow` | 現在時刻を一定間隔（既定 30 秒）で更新するフック |
 
 - コンポーネントライブラリは使わず、Tailwind のクラスで組む。

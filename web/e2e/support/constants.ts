@@ -42,6 +42,8 @@ export const EDIT_RAIDS = {
   self: { id: 301, name: "E2E 編集 本人", finished: false },
   selfReport: { id: 302, name: "E2E 編集 本人の報告", finished: false },
   privileged: { id: 303, name: "E2E 編集 特権", finished: true },
+  addMember: { id: 304, name: "E2E 編集 代理登録", finished: true },
+  addMemberRetry: { id: 308, name: "E2E 編集 代理登録の再試行", finished: false },
   mobile: { id: 305, name: "E2E 編集 スマホ", finished: false },
   confirmEsc: { id: 310, name: "E2E 編集 確認の Esc", finished: false },
   rejoin: { id: 311, name: "E2E 編集 再参加", finished: false },
@@ -60,3 +62,5 @@ export const USER_NAME = "E2E 本人";
 
 /** 編集のテスト用レイドに最初から参加しているメンバー（NORMAL を 3T 報告済み） */
 export const JOINED_MEMBER = { id: "900000000000000101", name: "E2E 参加済みメンバー" };
+/** 参加していないメンバー */
+export const NEW_MEMBER = { id: "900000000000000102", name: "E2E 未参加メンバー" };

@@ -10,6 +10,7 @@
 | POST | `/api/auth/logout` | `app/api/auth/logout/route.ts` | セッション破棄 |
 | GET | `/api/guilds` | `app/api/guilds/route.ts` | bot のギルドのうち、ユーザーが所属するものだけを返す（名前・アイコンをセッションから補う） |
 | GET | `/api/guilds/[guildId]/raids` | `app/api/guilds/[guildId]/raids/route.ts` | ギルド ID を検証してレイド一覧を中継 |
+| GET | `/api/guilds/[guildId]/members` | `app/api/guilds/[guildId]/members/route.ts` | 代理登録で選ぶメンバー一覧（`?query=` で検索、100 文字まで）。`authorizeGuildPrivilege` で特権ユーザーだけに返す |
 | GET | `/api/raids/[raidId]` | `app/api/raids/[raidId]/route.ts` | レイド詳細を取り、そのギルドに所属していなければ 403。画面の出し分け用に `viewer`（`userId`、`isPrivileged`、`isPermissionStale`）を付ける |
 | POST | `/api/raids/[raidId]/participants` | `app/api/raids/[raidId]/participants/route.ts` | 参加登録。`{ score, userId?, username? }`。`userId` を省略すると本人 |
 | PATCH / DELETE | `/api/raids/[raidId]/participants/[userId]` | `app/api/raids/[raidId]/participants/[userId]/route.ts` | スコア更新 `{ score }` / 参加取り消し（3T 報告も削除） |
