@@ -7,7 +7,7 @@ App Router（`web/app/`）。`/raids` 配下は `proxy.ts` が未ログインを
 |---|---|---|
 | `/` | `app/page.tsx` | トップ。`/raids` へのリンク |
 | `/raids` | `app/raids/page.tsx` | ギルドを選び（`/api/guilds`、選択は `/api/session/selected-guild` に保存）、レイド一覧を表示（`/api/guilds/{guildId}/raids`）。`StatusBadge`、`RankBadge` を使う |
-| `/raids/[id]` | `app/raids/[id]/page.tsx` | レイド詳細（`/api/raids/{raidId}`）。3凸報告を報告日時順に並べ、メンバーごとに難易度の進み具合を集計（`aggregateMembers`） |
+| `/raids/[id]` | `app/raids/[id]/page.tsx` | レイド詳細（`/api/raids/{raidId}`）。参加者と 3凸報告を 1 人 1 行にまとめて表示（`mergeMembers`）。本人・特権ユーザーには参加登録・スコア編集・3T 報告・取り消し、特権ユーザーにはメンバー一覧からの代理登録を出す（`canEditMember`） |
 
 - レイアウトは `app/layout.tsx`、スタイルは `app/globals.css`（Tailwind 4、ライトテーマ）。
-- 編集 UI はまだ無い（参加者・3T 報告: Issue #97、代理登録: #98、順位・パーセンテージ: #106）。
+- 順位・パーセンテージの編集 UI はまだ無い（Issue #106）。

@@ -50,10 +50,11 @@ cd web && npm run lint && npm run build
 - テストデータは小さなヘルパー関数で組み立てる（例: `sessionWith(guild)`）。
 - **推奨**: テストしたい処理は Next.js の Request / Response に依存しない純粋関数として `lib/` に切り出す（例: `authorizeRaidEdit` を `requireRaidEditPermission` から分けている）。
 - 共有フィクスチャは `web/__tests__/helpers/` に置く（`.test.ts` で終わらせない）。`raid-edit-fixtures.ts` に 本人（`selfMember`）/ 本人以外の一般メンバー（`otherMember`）/ 特権（`privilegedMember`、`ownerMember`）/ 所属外（`outsider`）のセッション（凍結済み。`loggedInAt` は固定時刻 `NOW`。期限切れの確認には `EXPIRED` を使う）と `mockBackend` がある。`mockBackend` は `global.fetch` を差し替えるので、`afterEach` で必ず元に戻す。`GET /api/raids/{id}` は `setRaid` のレイドと ID が一致したときだけ返し、それ以外の応答は `respond(method, path, { status, body })` で決める（例: 参加者レコードの持ち主を他人にして 403 を確かめる）。
+- route handler は `helpers/route-harness.ts` の `callRoute` で、本物のセッション Cookie を付けて呼ぶ（`cookies()` のためのスコープを作る）。**このファイルは route より先に import する**（後だと `AsyncLocalStorage` が無いというエラーになる）。ルートは実際の時計で動くので、ペルソナは `loggedInNow()` を通して渡す。
 - 書き込みルートのテストは 本人・本人以外の一般メンバー・特権・所属外 の 4 パターンを書き、403 のときバックエンドへ書き込みが呼ばれていない（`writes` が空）ことも確かめる。
 - `write-route-guard.test.ts` は `app/` 配下の `route.(ts|tsx|js|jsx|mjs|mts)` を TypeScript の AST で検査する。
   - 書き込みメソッドのハンドラーは `export async function` の形で書き、ハンドラー直下に `const auth = await requireRaidEditPermission(...)` と、その直後の `if (!auth.ok) return auth.response;` を置く（入れ子の関数・try の中・文字列の中は数えない）。
-  - ガードより前に呼べるのは `getSession`、ID の検証、入力の読み取り（`request.json()`、`params` など）、GET の `fetchFromBackend`（レコードの持ち主を調べるため）だけ。読み取り用の lib ヘルパーを足すときは、テスト内の `SAFE_CALLS_BEFORE_GUARD` に追加する。
+  - ガードより前に呼べるのは `getSession`、ID の検証、入力の読み取り（`request.json()`、`params`、`readRaidWriteBody` など）、GET の `fetchFromBackend`（レコードの持ち主を調べるため）だけ。読み取り用の lib ヘルパーを足すときは、テスト内の `SAFE_CALLS_BEFORE_GUARD` に追加する。
   - 書き込みメソッドのハンドラーの外（GET ハンドラーやモジュール直下の関数）で、GET 以外の `fetchFromBackend` / `fetch` を呼ぶと失敗する。
     - method が読めない呼び出しは書き込みとみなす。GET とみなすのは、第 2 引数が無いか、オブジェクトリテラルで `method` キーが無いと確かめられたときだけ（省略記法の `{ method }`・計算キー・スプレッドは書き込み扱い）。
     - `fetch` は `new Request(url, { method })` を渡せるため、常に書き込みとみなす。ホストまで文字列リテラルで書いた `https://` URL（`` `https://discord.com/...${x}` `` を含む）への `fetch` だけは外部 API として除く。
@@ -78,8 +79,8 @@ cd web && npm run test:e2e
 - 初回は `npx playwright install chromium`（CI は `--with-deps` 付き）。CI のジョブは `pr-test.yml` の `web-e2e`。
 - ポート: web は `3100`、モックバックエンドは `18080`。ぶつかるときは `E2E_PORT` / `E2E_BACKEND_PORT` で変える。
 - `npm run test:e2e` は `npm run build && npm run start` を走らせるので、手元では `web/.next` が作り直される。`output: "standalone"` のため `next start` は警告を出すが、動作に問題はない。
-- モックバックエンドは本物の `node:http` サーバー（`e2e/support/mock-backend.ts`）。Next.js のサーバー側 `fetch` は `page.route` で横取りできないため。
-- ログイン状態は `e2e/support/session.ts` のクッキー生成で作る。ペルソナは `member`（ログイン済み）と `anonymous`（クッキーなし）など。
+- モックバックエンドは本物の `node:http` サーバー（`e2e/support/mock-backend.ts`）。Next.js のサーバー側 `fetch` は `page.route` で横取りできないため。参加者・3T 報告の書き込みはメモリに保持するので、書き込むテストは 1 つにつき `EDIT_RAIDS` のレイドを 1 つ専有する（テストは並列に走る）。
+- ログイン状態は `e2e/support/session.ts` のクッキー生成で作る。ペルソナは `member`（ログイン済み）、`manager`（特権）と `anonymous`（クッキーなし）など。
 - `discord.com` は Chromium の `--host-resolver-rules=MAP discord.com ~NOTFOUND` で名前解決を止めている（リダイレクト先は `page.route` で止められない）。
 - リダイレクトの `Location` は相対パスで返る（307）。URL 全体ではなくパスで比較する。
 - 証跡: `EVIDENCE_MODE=1`（任意で `SLOW_MO`）でスクリーンショット・動画・トレースを常に残し、解像度は 1920x1080。通常は失敗時のみ。

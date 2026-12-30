@@ -30,6 +30,18 @@ global.fetch = async (url: string | URL | Request, init?: RequestInit) => {
     });
   }
 
+  if (urlStr.includes("/slow")) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve({ ok: true, status: 200, json: async () => ({}) } as Response), 50);
+      init?.signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        const error = new Error("The operation was aborted");
+        error.name = "AbortError";
+        reject(error);
+      });
+    });
+  }
+
   if (urlStr.includes("/network-error")) {
     throw new Error("Network connection failed");
   }
@@ -181,6 +193,19 @@ describe("backend-client", () => {
     });
   });
 
+  describe("fetchFromBackend の timeoutMs", () => {
+    it("指定した時間を過ぎたら 504", async () => {
+      await assert.rejects(
+        fetchFromBackend("/slow", {}, { timeoutMs: 5 }),
+        (error: unknown) => error instanceof BackendError && error.status === 504
+      );
+    });
+
+    it("指定した時間内なら成功する", async () => {
+      assert.deepStrictEqual(await fetchFromBackend("/slow", {}, { timeoutMs: 5000 }), {});
+    });
+  });
+
   describe("handleBackendError", () => {
     it("should return proper response for BackendError with status 404", () => {
       const error = new BackendError(
@@ -215,6 +240,12 @@ describe("backend-client", () => {
       const error = validateSnowflakeId("abc123", "guildId");
       assert.ok(error?.includes("guildId"));
       assert.ok(error?.includes("numeric"));
+    });
+
+    it("先頭が 0 の ID は拒否する（bot が数値に変換すると別の文字列と同じ ID になるため）", () => {
+      for (const id of ["0", "0123456789012345678"]) {
+        assert.ok(validateSnowflakeId(id, "userId"), id);
+      }
     });
 
     it("should reject empty string", () => {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { applyLogin, getSession } from "@/lib/session";
+import { applyLogin, discordDisplayName, getSession } from "@/lib/session";
 import { fetchFromBackend } from "@/lib/backend-client";
 import type { GuildsResponse } from "@/lib/api-types";
 import { getPublicOrigin } from "@/lib/origin";
@@ -19,6 +19,7 @@ interface DiscordTokenResponse {
 interface DiscordUser {
   id: string;
   username: string;
+  global_name: string | null;
   discriminator: string;
   avatar: string | null;
 }
@@ -146,7 +147,11 @@ export async function GET(request: NextRequest) {
         permissions: g.permissions,
       }));
 
-    applyLogin(session, { userId: user.id, guilds: intersectedGuilds });
+    applyLogin(session, {
+      userId: user.id,
+      displayName: discordDisplayName(user),
+      guilds: intersectedGuilds,
+    });
 
     await session.save();
 

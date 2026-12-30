@@ -1,4 +1,5 @@
-// bot (Kotlin) API のモックサーバー。状態を持たず、応答はパスだけで決まる。
+// bot (Kotlin) API のモックサーバー。
+// 参加者・3T 報告の書き込みだけをメモリに保持する（起動し直すと消える）。それ以外の応答はパスだけで決まる。
 // 実行: node --import tsx e2e/support/mock-backend.ts
 import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
@@ -7,20 +8,17 @@ import {
   E2E_INTERNAL_API_TOKEN,
   GUILD_ERROR,
 } from "./constants";
-import { guildsResponse, raidDetails, raidsByGuild } from "./mock-data";
+import { guildMembers, guildsResponse, raidDetails, raidsByGuild } from "./mock-data";
+import { handleRaidWrite } from "./mock-raid-writes";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 }
 
-const server = createServer((req, res) => {
-  const path = new URL(req.url ?? "/", "http://mock").pathname;
-
-  if (req.method !== "GET") {
-    sendJson(res, 405, { error: "METHOD_NOT_ALLOWED", message: "read-only mock" });
-    return;
-  }
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://mock");
+  const path = url.pathname;
 
   if (path === "/health") {
     sendJson(res, 200, { status: "ok" });
@@ -30,6 +28,14 @@ const server = createServer((req, res) => {
   if (path.startsWith("/api/")) {
     if (req.headers["x-internal-api-token"] !== E2E_INTERNAL_API_TOKEN) {
       sendJson(res, 401, { error: "UNAUTHORIZED", message: "invalid internal token" });
+      return;
+    }
+
+    if (req.method !== "GET") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const { status, body } = handleRaidWrite(req.method ?? "", path, raw ? JSON.parse(raw) : {});
+      sendJson(res, status, body);
       return;
     }
 
@@ -50,6 +56,14 @@ const server = createServer((req, res) => {
         sendJson(res, 200, raids);
         return;
       }
+    }
+
+    const members = path.match(/^\/api\/guilds\/(\d+)\/members$/);
+    if (members && guildMembers[members[1]]) {
+      const page = guildMembers[members[1]];
+      const query = url.searchParams.get("query") ?? "";
+      sendJson(res, 200, { ...page, members: page.members.filter((m) => m.displayName.includes(query)) });
+      return;
     }
 
     const raidDetail = path.match(/^\/api\/raids\/(\d+)$/);

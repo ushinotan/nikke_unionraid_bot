@@ -30,7 +30,8 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // モックは状態を持たず結果が決まるため、リトライせず失敗をそのまま見せる
+  // 書き込むテストはレイドを専有していて結果が決まるため、リトライせず失敗をそのまま見せる
+  // （モックは書き込みを保持するので、リトライすると途中の状態から始まってしまう）
   retries: 0,
   workers: process.env.CI ? 2 : undefined,
   outputDir: "test-results",

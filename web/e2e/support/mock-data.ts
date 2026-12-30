@@ -1,16 +1,22 @@
 import type {
+  GuildMembersResponse,
   GuildsResponse,
   RaidDetailResponse,
   RaidSummaryDto,
   RaidsResponse,
 } from "../../lib/api-types";
 import {
+  EDIT_RAIDS,
   GUILD_A,
   GUILD_B,
   GUILD_ERROR,
+  JOINED_MEMBER,
+  NEW_MEMBER,
   RAID_A1,
   RAID_A2,
   RAID_B1,
+  USER_ID,
+  USER_NAME,
 } from "./constants";
 
 // 日付は固定の過去日（画面の日付や「進行中」表示はアサーションに使わない）
@@ -51,7 +57,47 @@ export const raidDetails: Record<string, RaidDetailResponse> = {
   [String(RAID_A1.id)]: raidDetail(RAID_A1, GUILD_A.id),
   [String(RAID_A2.id)]: raidDetail(RAID_A2, GUILD_A.id),
   [String(RAID_B1.id)]: raidDetail(RAID_B1, GUILD_B.id),
+  ...Object.fromEntries(Object.values(EDIT_RAIDS).map((raid) => [String(raid.id), editRaidDetail(raid)])),
 };
+
+// 1x1 の透明 GIF（E2E で外部の CDN に出ないようにする）
+const AVATAR = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+export const guildMembers: Record<string, GuildMembersResponse> = {
+  [GUILD_A.id]: {
+    members: [{ id: USER_ID, name: USER_NAME }, JOINED_MEMBER, NEW_MEMBER].map(({ id, name }) => ({
+      userId: id,
+      displayName: name,
+      avatarUrl: AVATAR,
+    })),
+    truncated: false,
+  },
+};
+
+function editRaidDetail(raid: { id: number; name: string; finished: boolean }): RaidDetailResponse {
+  return {
+    raid: { ...raidSummary(raid, GUILD_A.id), finishedAt: raid.finished ? "2024-01-08T00:00:00Z" : null },
+    participants: [
+      {
+        id: raid.id * 10 + 1,
+        userId: JOINED_MEMBER.id,
+        username: JOINED_MEMBER.name,
+        score: 1000,
+        joinedAt: "2024-01-02T00:00:00Z",
+      },
+    ],
+    reports: [
+      {
+        id: raid.id * 10 + 1,
+        userId: JOINED_MEMBER.id,
+        username: JOINED_MEMBER.name,
+        difficulty: "normal",
+        threeT: 1,
+        reportedAt: "2024-01-02T00:00:00Z",
+      },
+    ],
+  };
+}
 
 function raidDetail(
   raid: { id: number; name: string },

@@ -26,6 +26,7 @@ const ALLOWLIST_SAFE_IMPORTS = new Set(["getSession", "getPublicOrigin", "valida
 // ガードより前に呼んでよい関数。レコードの持ち主を調べる読み取りヘルパーを足すときはここに理由付きで追加する
 const SAFE_CALLS_BEFORE_GUARD = new Set([
   "getSession",
+  "readRaidWriteBody", // リクエストボディと操作対象の userId を読むだけで、バックエンドを呼ばない
   "validateSnowflakeId",
   "validateNumericId",
   "encodeURIComponent",

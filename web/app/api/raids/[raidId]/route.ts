@@ -4,7 +4,8 @@ import {
   handleBackendError,
   validateNumericId,
 } from "@/lib/backend-client";
-import type { RaidDetailResponse } from "@/lib/api-types";
+import type { RaidDetailResponse, RaidDetailView } from "@/lib/api-types";
+import { isPermissionStale, isPrivileged } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
 
 export async function GET(
@@ -30,7 +31,7 @@ export async function GET(
     const session = await getSession();
     const userGuildIds = session.guildIds || [];
 
-    if (!userGuildIds.includes(data.raid.guildId)) {
+    if (!session.userId || !userGuildIds.includes(data.raid.guildId)) {
       return NextResponse.json(
         { error: "FORBIDDEN", message: "Access to this raid is not allowed" },
         { status: 403 }
@@ -41,12 +42,17 @@ export async function GET(
       (g) => g.id === data.raid.guildId
     );
 
-    const enrichedData = {
+    const enrichedData: RaidDetailView = {
       ...data,
       raid: {
         ...data.raid,
         guildName: guildMetadata?.name,
         guildIcon: guildMetadata?.icon,
+      },
+      viewer: {
+        userId: session.userId,
+        isPrivileged: isPrivileged(session, data.raid.guildId),
+        isPermissionStale: isPermissionStale(session),
       },
     };
 
