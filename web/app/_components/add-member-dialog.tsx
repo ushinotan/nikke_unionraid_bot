@@ -53,7 +53,6 @@ export function AddMemberDialog({
   const [state, setState] = useState<SearchState>({ status: "loading" });
   const [selected, setSelected] = useState<GuildMemberDto | null>(null);
   const [added, setAdded] = useState<GuildMemberDto | null>(null);
-  const [addedCount, setAddedCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,14 +72,15 @@ export function AddMemberDialog({
   };
 
   const register = async (score: number) => {
-    if (!selected) return;
+    if (!selected) return false;
     setAdded(null);
     const { userId, displayName } = selected;
-    if (await editor.run({ type: "register", userId, username: displayName, score })) {
+    const ok = await editor.run({ type: "register", userId, username: displayName, score });
+    if (ok) {
       setAdded(selected);
-      setAddedCount((count) => count + 1);
       setSelected(null);
     }
+    return ok;
   };
 
   return (
@@ -157,12 +157,10 @@ export function AddMemberDialog({
 
       <p className="text-sm text-ink-sub break-words">選択中: {selected?.displayName ?? "なし"}</p>
       <ScoreForm
-        // 登録が成功したときだけ入力欄を初期値へ戻す（失敗したら入力を残す）
-        key={addedCount}
         initialScore={0}
         submitLabel="登録する"
         disabled={editor.busy || !selected}
-        onSubmit={(score) => void register(score)}
+        onSubmit={register}
       />
       <p role="status" className="text-sm text-success-ink break-words empty:hidden">
         {added ? `${added.displayName} を登録しました` : null}

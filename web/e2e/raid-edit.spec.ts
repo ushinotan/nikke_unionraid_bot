@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { EDIT_RAIDS, GUILD_A, JOINED_MEMBER, NEW_MEMBER, USER_NAME } from "./support/constants";
+import {
+  E2E_BACKEND_URL,
+  E2E_INTERNAL_API_TOKEN,
+  EDIT_RAIDS,
+  GUILD_A,
+  JOINED_MEMBER,
+  NEW_MEMBER,
+  USER_NAME,
+} from "./support/constants";
 import { expect, test } from "./support/fixtures";
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
@@ -8,6 +16,16 @@ const editButton = (page: Page, name: string) => page.getByRole("button", { name
 async function openRaid(page: Page, raid: { id: number; name: string }) {
   await page.goto(`/raids/${raid.id}`);
   await expect(page.getByRole("heading", { level: 1, name: raid.name })).toBeVisible();
+}
+
+/** 画面を開いている間に、Discord や他の人が変更した状態を作る（モックバックエンドを直接呼ぶ） */
+async function changeElsewhere(method: string, path: string, body?: object) {
+  const response = await fetch(`${E2E_BACKEND_URL}/api/raids/${path}`, {
+    method,
+    headers: { "X-Internal-Api-Token": E2E_INTERNAL_API_TOKEN, "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  expect(response.ok).toBe(true);
 }
 
 test("一般メンバーは参加登録・スコア編集・参加取り消しができる", async ({ page, loginAs }) => {
@@ -163,6 +181,96 @@ test("操作が拒否されると理由を表示し、権限情報が古けれ�
 
   await page.reload();
   await expect(page.getByText("サーバー管理者の方は")).toBeVisible();
+});
+
+test("確認ダイアログで Esc を押しても、編集ダイアログと入力中のスコアは残る", async ({ page, loginAs }) => {
+  await loginAs("manager");
+  await openRaid(page, EDIT_RAIDS.confirmEsc);
+  await editButton(page, JOINED_MEMBER.name).click();
+  const dialog = page.getByRole("dialog", { name: JOINED_MEMBER.name });
+  await dialog.getByLabel("スコア").fill("4321");
+  await dialog.getByRole("button", { name: "参加を取り消す" }).click();
+  const confirm = page.getByRole("dialog", { name: "参加を取り消しますか" });
+  await expect(confirm).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(dialog.getByLabel("スコア")).toHaveValue("4321");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("参加を取り消した後に参加し直しても、編集ダイアログは開かない", async ({ page, loginAs }) => {
+  await loginAs("member");
+  await openRaid(page, EDIT_RAIDS.rejoin);
+  await page.getByRole("button", { name: "参加する" }).click();
+  await editButton(page, USER_NAME).click();
+  await page.getByRole("button", { name: "参加を取り消す" }).click();
+  await page.getByRole("button", { name: "取り消す", exact: true }).click();
+  await expect(row(page, USER_NAME)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "参加する" }).click();
+  await expect(row(page, USER_NAME)).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("報告の取り消しは最新の報告で確認文を決め、参加者も削除されたら伝える", async ({ page, loginAs }) => {
+  const raidId = EDIT_RAIDS.staleReport.id;
+  await changeElsewhere("POST", `${raidId}/reports`, {
+    userId: JOINED_MEMBER.id,
+    username: JOINED_MEMBER.name,
+    difficulty: "hard",
+  });
+  await loginAs("manager");
+  await openRaid(page, EDIT_RAIDS.staleReport);
+  await editButton(page, JOINED_MEMBER.name).click();
+  await changeElsewhere("DELETE", `${raidId}/reports/${JOINED_MEMBER.id}/hard`);
+
+  await page.getByRole("button", { name: "NORMAL の報告を取り消す" }).click();
+  const confirm = page.getByRole("dialog", { name: "NORMAL の 3T 報告を取り消しますか" });
+  await expect(confirm).toContainText("0 件になる");
+  await confirm.getByRole("button", { name: "取り消す" }).click();
+  await expect(row(page, JOINED_MEMBER.name)).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("参加者とスコアも削除されました");
+});
+
+test("すでに取り消された報告を取り消そうとすると、確認せずに理由を表示する", async ({ page, loginAs }) => {
+  const raidId = EDIT_RAIDS.staleCancelled.id;
+  await changeElsewhere("POST", `${raidId}/reports`, {
+    userId: JOINED_MEMBER.id,
+    username: JOINED_MEMBER.name,
+    difficulty: "hard",
+  });
+  await loginAs("manager");
+  await openRaid(page, EDIT_RAIDS.staleCancelled);
+  await editButton(page, JOINED_MEMBER.name).click();
+  await changeElsewhere("DELETE", `${raidId}/reports/${JOINED_MEMBER.id}/hard`);
+
+  const dialog = page.getByRole("dialog", { name: JOINED_MEMBER.name });
+  await dialog.getByRole("button", { name: "HARD の報告を取り消す" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("すでに取り消されている");
+  await expect(dialog.getByRole("button", { name: "HARD を 3T 報告" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+});
+
+test("再取得でスコアが変わったら、未編集の入力欄だけに反映する", async ({ page, loginAs }) => {
+  const path = `${EDIT_RAIDS.staleScore.id}/participants/${JOINED_MEMBER.id}`;
+  await loginAs("manager");
+  await openRaid(page, EDIT_RAIDS.staleScore);
+  await editButton(page, JOINED_MEMBER.name).click();
+  const dialog = page.getByRole("dialog", { name: JOINED_MEMBER.name });
+
+  await changeElsewhere("PATCH", path, { score: 1900 });
+  await dialog.getByRole("button", { name: "HARD を 3T 報告" }).click();
+  await expect(dialog.getByLabel("スコア")).toHaveValue("1900");
+
+  await dialog.getByLabel("スコア").fill("5555");
+  await changeElsewhere("PATCH", path, { score: 2900 });
+  await dialog.getByRole("button", { name: "HARD の報告を取り消す" }).click();
+  await page.getByRole("button", { name: "やめる" }).click();
+  await expect(row(page, JOINED_MEMBER.name)).toContainText("2,900");
+  await expect(dialog.getByLabel("スコア")).toHaveValue("5555");
 });
 
 test.describe("スマホ幅", () => {

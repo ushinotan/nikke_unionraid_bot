@@ -40,7 +40,10 @@ export function EditErrorMessage({ error }: { error: RaidEditError | null }) {
   );
 }
 
-/** スコアの入力欄と送信ボタン。入力が正しいときだけ onSubmit を呼ぶ */
+/**
+ * スコアの入力欄と送信ボタン。入力が正しいときだけ onSubmit を呼ぶ。
+ * 未編集の間は initialScore の変化に合わせ、編集中の値は送信が成功する（onSubmit が true を返す）まで残す。
+ */
 export function ScoreForm({
   initialScore,
   submitLabel,
@@ -50,20 +53,21 @@ export function ScoreForm({
   initialScore: number;
   submitLabel: string;
   disabled: boolean;
-  onSubmit: (score: number) => void;
+  onSubmit: (score: number) => Promise<boolean>;
 }) {
   const id = useId();
-  const [text, setText] = useState(String(initialScore));
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? String(initialScore);
   const [invalid, setInvalid] = useState(false);
 
   return (
     <form
       className="grid gap-2 content-start"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         const score = parseScoreInput(text);
         setInvalid(score === null);
-        if (score !== null) onSubmit(score);
+        if (score !== null && (await onSubmit(score))) setDraft(null);
       }}
     >
       <label htmlFor={id} className="text-xs font-medium text-ink-sub">
@@ -77,7 +81,7 @@ export function ScoreForm({
           className={`${inputClass} tabular`}
           value={text}
           aria-invalid={invalid}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => setDraft(event.target.value)}
         />
         <button type="submit" className={`${primaryButtonClass} shrink-0`} disabled={disabled}>
           {submitLabel}
