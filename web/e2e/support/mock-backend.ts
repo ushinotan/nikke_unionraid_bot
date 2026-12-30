@@ -8,7 +8,7 @@ import {
   E2E_INTERNAL_API_TOKEN,
   GUILD_ERROR,
 } from "./constants";
-import { guildsResponse, raidDetails, raidsByGuild } from "./mock-data";
+import { guildMembers, guildsResponse, raidDetails, raidsByGuild } from "./mock-data";
 import { handleRaidWrite } from "./mock-raid-writes";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -17,7 +17,8 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 }
 
 const server = createServer(async (req, res) => {
-  const path = new URL(req.url ?? "/", "http://mock").pathname;
+  const url = new URL(req.url ?? "/", "http://mock");
+  const path = url.pathname;
 
   if (path === "/health") {
     sendJson(res, 200, { status: "ok" });
@@ -55,6 +56,14 @@ const server = createServer(async (req, res) => {
         sendJson(res, 200, raids);
         return;
       }
+    }
+
+    const members = path.match(/^\/api\/guilds\/(\d+)\/members$/);
+    if (members && guildMembers[members[1]]) {
+      const page = guildMembers[members[1]];
+      const query = url.searchParams.get("query") ?? "";
+      sendJson(res, 200, { ...page, members: page.members.filter((m) => m.displayName.includes(query)) });
+      return;
     }
 
     const raidDetail = path.match(/^\/api\/raids\/(\d+)$/);

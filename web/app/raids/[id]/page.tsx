@@ -13,7 +13,9 @@ import {
   StatusBadge,
   formatDateTime,
   primaryButtonClass,
+  secondaryButtonClass,
 } from "../../_components/ui";
+import { AddMemberDialog } from "../../_components/add-member-dialog";
 import { EditErrorMessage, LoginLink } from "../../_components/edit-form";
 import { EditMemberDialog, JoinPanel } from "../../_components/participant-editor";
 import { compareReportsByTime, isRaidActive, mergeMembers } from "../../_components/raid";
@@ -22,6 +24,8 @@ import { useNow } from "../../_components/use-now";
 import { useRaidEditor } from "../../_components/use-raid-editor";
 
 type Params = Promise<{ id: string }>;
+
+type OpenDialog = { kind: "edit"; userId: string } | { kind: "add" };
 
 async function fetchRaidDetail(raidId: string): Promise<RaidDetailView> {
   const response = await fetch(`/api/raids/${raidId}`);
@@ -43,7 +47,7 @@ export default function RaidDetailPage({ params }: { params: Params }) {
   const [data, setData] = useState<RaidDetailView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const now = useNow();
   const refresh = useCallback(async () => setData(await fetchRaidDetail(raidId)), [raidId]);
   const editor = useRaidEditor(data?.raid.id ?? null, refresh);
@@ -129,10 +133,18 @@ export default function RaidDetailPage({ params }: { params: Params }) {
   const canEditAny = members.some((m) => canEdit(m.userId));
   const canJoin = canEdit(viewer.userId) && !participantIds.has(viewer.userId);
   // 再取得で居なくなった人・操作できなくなった人のダイアログは閉じる
-  const editingMember = members.find((m) => m.userId === editingUserId && canEdit(m.userId));
-  const setDialogUser = (userId: string | null) => {
+  const editingMember =
+    dialog?.kind === "edit"
+      ? members.find((m) => m.userId === dialog.userId && canEdit(m.userId))
+      : undefined;
+  const isAdding = dialog?.kind === "add" && viewer.isPrivileged;
+  const openDialog = (next: OpenDialog) => {
     editor.clearError();
-    setEditingUserId(userId);
+    setDialog(next);
+  };
+  const closeDialog = () => {
+    editor.clearError();
+    setDialog(null);
   };
   const hardCount = reports.filter((r) => r.difficulty === "hard").length;
   const threeTCount = reports.filter((r) => r.threeT === 1).length;
@@ -192,7 +204,7 @@ export default function RaidDetailPage({ params }: { params: Params }) {
 
       <main className="max-w-6xl w-full mx-auto px-4 py-6 grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
         <div className="grid gap-4 min-w-0">
-          {!editingMember ? <EditErrorMessage error={editor.error} /> : null}
+          {!editingMember && !isAdding ? <EditErrorMessage error={editor.error} /> : null}
           {canJoin ? (
             <Card title="このレイドに参加">
               <JoinPanel
@@ -203,7 +215,13 @@ export default function RaidDetailPage({ params }: { params: Params }) {
             </Card>
           ) : null}
           <Card title="参加者" aside={`${members.length}人`}>
-            {viewer.isPermissionStale ? (
+            {viewer.isPrivileged ? (
+              <div className="flex justify-end px-4 py-2 border-b border-line-soft">
+                <button type="button" className={secondaryButtonClass} onClick={() => openDialog({ kind: "add" })}>
+                  メンバーを追加
+                </button>
+              </div>
+            ) : viewer.isPermissionStale ? (
               <p className="px-4 py-2 border-b border-line-soft text-xs text-ink-sub">
                 サーバー管理者の方は、ログインし直すと全員分を編集できます。 <LoginLink />
               </p>
@@ -256,7 +274,7 @@ export default function RaidDetailPage({ params }: { params: Params }) {
                                 type="button"
                                 className="h-8 px-3 rounded border border-line bg-surface text-ink-sub text-xs font-medium whitespace-nowrap hover:bg-surface-sub hover:text-ink transition-colors"
                                 aria-label={`${member.username} を編集`}
-                                onClick={() => setDialogUser(member.userId)}
+                                onClick={() => openDialog({ kind: "edit", userId: member.userId })}
                               >
                                 編集
                               </button>
@@ -323,11 +341,14 @@ export default function RaidDetailPage({ params }: { params: Params }) {
       </main>
 
       {editingMember ? (
-        <EditMemberDialog
-          key={editingMember.userId}
-          member={editingMember}
+        <EditMemberDialog key={editingMember.userId} member={editingMember} editor={editor} onClose={closeDialog} />
+      ) : null}
+      {isAdding ? (
+        <AddMemberDialog
+          guildId={raid.guildId}
+          participantIds={participantIds}
           editor={editor}
-          onClose={() => setDialogUser(null)}
+          onClose={closeDialog}
         />
       ) : null}
     </div>

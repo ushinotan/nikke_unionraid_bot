@@ -79,3 +79,15 @@ export interface ParticipationCancelResponse {
   participantRemoved: boolean;
   removedReportCount: number;
 }
+
+export interface GuildMemberDto {
+  userId: string;
+  displayName: string;
+  avatarUrl: string;
+}
+
+export interface GuildMembersResponse {
+  members: GuildMemberDto[];
+  /** 件数上限で一部だけ返したとき true */
+  truncated: boolean;
+}

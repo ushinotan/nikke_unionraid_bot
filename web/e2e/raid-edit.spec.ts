@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { EDIT_RAIDS, JOINED_MEMBER, USER_NAME } from "./support/constants";
+import { EDIT_RAIDS, GUILD_A, JOINED_MEMBER, NEW_MEMBER, USER_NAME } from "./support/constants";
 import { expect, test } from "./support/fixtures";
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
@@ -66,18 +66,20 @@ test("3T 報告で自動参加し、報告が 0 件になると参加者から�
   await expect(row(page, USER_NAME)).toHaveCount(0);
 });
 
-test("一般メンバーには他人の行の編集が表示されず、API も 403 になる", async ({ page, loginAs }) => {
+test("一般メンバーには他人の行の編集・メンバー追加が表示されず、API も 403 になる", async ({ page, loginAs }) => {
   await loginAs("member");
   await openRaid(page, EDIT_RAIDS.readOnly);
 
   await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
   await expect(row(page, JOINED_MEMBER.name)).toHaveCount(1);
   await expect(editButton(page, JOINED_MEMBER.name)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "メンバーを追加" })).toHaveCount(0);
 
   const patch = await page.request.patch(`/api/raids/${EDIT_RAIDS.readOnly.id}/participants/${JOINED_MEMBER.id}`, {
     data: { score: 1 },
   });
   expect(patch.status()).toBe(403);
+  expect((await page.request.get(`/api/guilds/${GUILD_A.id}/members`)).status()).toBe(403);
 });
 
 test("終了済みレイドでは一般メンバーに操作 UI が表示されない", async ({ page, loginAs }) => {
@@ -85,7 +87,7 @@ test("終了済みレイドでは一般メンバーに操作 UI が表示され�
   await openRaid(page, EDIT_RAIDS.finished);
 
   await expect(row(page, JOINED_MEMBER.name)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /参加する|編集|3T 報告/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /参加する|編集|3T 報告|メンバーを追加/ })).toHaveCount(0);
 });
 
 test("特権ユーザーは終了済みレイドの他人を編集できる", async ({ page, loginAs }) => {
@@ -100,6 +102,26 @@ test("特権ユーザーは終了済みレイドの他人を編集できる", as
   await expect(row(page, JOINED_MEMBER.name)).toContainText("2,000");
   await dialog.getByRole("button", { name: "HARD を 3T 報告" }).click();
   await expect(dialog.getByRole("button", { name: "HARD の報告を取り消す" })).toBeVisible();
+});
+
+test("特権ユーザーはメンバー一覧から検索して代理登録でき、参加済みのメンバーは選べない", async ({ page, loginAs }) => {
+  await loginAs("manager");
+  await openRaid(page, EDIT_RAIDS.addMember);
+
+  await page.getByRole("button", { name: "メンバーを追加" }).click();
+  const dialog = page.getByRole("dialog", { name: "メンバーを追加" });
+  await expect(dialog.getByRole("radio", { name: JOINED_MEMBER.name })).toBeDisabled();
+
+  await dialog.getByLabel("名前で検索").fill("未参加");
+  await expect(dialog.getByRole("radio")).toHaveCount(1);
+  await dialog.getByRole("radio", { name: NEW_MEMBER.name }).check();
+  await dialog.getByLabel("スコア").fill("777");
+  await dialog.getByRole("button", { name: "登録する" }).click();
+
+  await expect(dialog.getByRole("status")).toContainText(`${NEW_MEMBER.name} を登録しました`);
+  await expect(dialog.getByRole("radio", { name: NEW_MEMBER.name })).toBeDisabled();
+  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await expect(row(page, NEW_MEMBER.name)).toContainText("777");
 });
 
 test("操作が拒否されると理由を表示し、権限情報が古ければ再ログインを案内する", async ({ page, loginAs }) => {
@@ -121,7 +143,7 @@ test("操作が拒否されると理由を表示し、権限情報が古けれ�
 test.describe("スマホ幅", () => {
   test.use({ viewport: { width: 375, height: 667 } });
 
-  test("横スクロールなしで編集ができる", async ({ page, loginAs }) => {
+  test("横スクロールなしで編集と代理登録ができる", async ({ page, loginAs }) => {
     await loginAs("manager");
     await openRaid(page, EDIT_RAIDS.mobile);
 
@@ -139,6 +161,13 @@ test.describe("スマホ幅", () => {
     await edit.getByRole("button", { name: "保存" }).click();
     await expect(edit.getByRole("status")).toContainText("保存しました");
     await edit.getByRole("button", { name: "閉じる" }).click();
+    expect(await overflow()).toBe(false);
+
+    await page.getByRole("button", { name: "メンバーを追加" }).click();
+    const add = page.getByRole("dialog", { name: "メンバーを追加" });
+    await add.getByRole("radio", { name: NEW_MEMBER.name }).check();
+    await add.getByRole("button", { name: "登録する" }).click();
+    await expect(add.getByRole("status")).toContainText("登録しました");
     expect(await overflow()).toBe(false);
   });
 });
