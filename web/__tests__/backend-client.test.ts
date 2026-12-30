@@ -217,6 +217,12 @@ describe("backend-client", () => {
       assert.ok(error?.includes("numeric"));
     });
 
+    it("先頭が 0 の ID は拒否する（bot が数値に変換すると別の文字列と同じ ID になるため）", () => {
+      for (const id of ["0", "0123456789012345678"]) {
+        assert.ok(validateSnowflakeId(id, "userId"), id);
+      }
+    });
+
     it("should reject empty string", () => {
       const error = validateSnowflakeId("", "guildId");
       assert.ok(error);
