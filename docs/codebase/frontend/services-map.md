@@ -12,6 +12,6 @@
 | `lib/api-types.ts` | `GuildDto`、`RaidSummaryDto`、`ParticipantDto`、`RaidReportDto`、`RaidDetailResponse` など | バックエンドの DTO（`dto/ApiResponses.kt`）に合わせた型 |
 
 ## テスト
-`web/__tests__/*.test.ts`（`node:test` + tsx、`npm test`）: `backend-client`、`origin`、`participant-routes`、`permissions`、`proxy`、`raid-authorization`、`raid-detail-route`、`session`、`write-route-guard`（書き込みルートが `requireRaidEditPermission` を通るかのガード。文字列一致のため再 export / コメント内の呼び出しは検出できない）。
+`web/__tests__/*.test.ts`（`node:test` + tsx、`npm test`）: `backend-client`、`origin`、`participant-routes`、`permissions`、`proxy`、`raid-authorization`、`raid-detail-route`、`raid-edit`、`raid-members`、`session`、`write-route-guard`（書き込みルートが `requireRaidEditPermission` を通るかのガード。文字列一致のため再 export / コメント内の呼び出しは検出できない）。
 E2E（Playwright、Chromium）は `web/e2e/*.spec.ts`、モックバックエンドとクッキー生成は `web/e2e/support/`（`npm run test:e2e`。詳しくは `docs/conventions/testing.md`）。
 テスト用フィクスチャ・`mockBackend` は `web/__tests__/helpers/raid-edit-fixtures.ts`（`.test.ts` で終わらないので `npm test` では実行されない）。

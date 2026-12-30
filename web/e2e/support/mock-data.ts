@@ -5,9 +5,11 @@ import type {
   RaidsResponse,
 } from "../../lib/api-types";
 import {
+  EDIT_RAIDS,
   GUILD_A,
   GUILD_B,
   GUILD_ERROR,
+  JOINED_MEMBER,
   RAID_A1,
   RAID_A2,
   RAID_B1,
@@ -51,7 +53,33 @@ export const raidDetails: Record<string, RaidDetailResponse> = {
   [String(RAID_A1.id)]: raidDetail(RAID_A1, GUILD_A.id),
   [String(RAID_A2.id)]: raidDetail(RAID_A2, GUILD_A.id),
   [String(RAID_B1.id)]: raidDetail(RAID_B1, GUILD_B.id),
+  ...Object.fromEntries(Object.values(EDIT_RAIDS).map((raid) => [String(raid.id), editRaidDetail(raid)])),
 };
+
+function editRaidDetail(raid: { id: number; name: string; finished: boolean }): RaidDetailResponse {
+  return {
+    raid: { ...raidSummary(raid, GUILD_A.id), finishedAt: raid.finished ? "2024-01-08T00:00:00Z" : null },
+    participants: [
+      {
+        id: raid.id * 10 + 1,
+        userId: JOINED_MEMBER.id,
+        username: JOINED_MEMBER.name,
+        score: 1000,
+        joinedAt: "2024-01-02T00:00:00Z",
+      },
+    ],
+    reports: [
+      {
+        id: raid.id * 10 + 1,
+        userId: JOINED_MEMBER.id,
+        username: JOINED_MEMBER.name,
+        difficulty: "normal",
+        threeT: 1,
+        reportedAt: "2024-01-02T00:00:00Z",
+      },
+    ],
+  };
+}
 
 function raidDetail(
   raid: { id: number; name: string },
