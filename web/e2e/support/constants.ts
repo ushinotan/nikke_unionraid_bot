@@ -43,6 +43,11 @@ export const EDIT_RAIDS = {
   selfReport: { id: 302, name: "E2E 編集 本人の報告", finished: false },
   privileged: { id: 303, name: "E2E 編集 特権", finished: true },
   mobile: { id: 305, name: "E2E 編集 スマホ", finished: false },
+  confirmEsc: { id: 310, name: "E2E 編集 確認の Esc", finished: false },
+  rejoin: { id: 311, name: "E2E 編集 再参加", finished: false },
+  staleReport: { id: 312, name: "E2E 編集 古い報告", finished: false },
+  staleCancelled: { id: 313, name: "E2E 編集 取り消し済みの報告", finished: false },
+  staleScore: { id: 314, name: "E2E 編集 古いスコア", finished: false },
   /** 読み取りだけ */
   readOnly: { id: 306, name: "E2E 編集 閲覧", finished: false },
   /** 読み取りだけ（終了済み） */

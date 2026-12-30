@@ -45,7 +45,11 @@ export default function RaidDetailPage({ params }: { params: Params }) {
   const [error, setError] = useState<string | null>(null);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const now = useNow();
-  const refresh = useCallback(async () => setData(await fetchRaidDetail(raidId)), [raidId]);
+  const refresh = useCallback(async () => {
+    const latest = await fetchRaidDetail(raidId);
+    setData(latest);
+    return latest;
+  }, [raidId]);
   const editor = useRaidEditor(data?.raid.id ?? null, refresh);
 
   useEffect(() => {
@@ -130,8 +134,10 @@ export default function RaidDetailPage({ params }: { params: Params }) {
   const canJoin = canEdit(viewer.userId) && !participantIds.has(viewer.userId);
   // 再取得で居なくなった人・操作できなくなった人のダイアログは閉じる
   const editingMember = members.find((m) => m.userId === editingUserId && canEdit(m.userId));
+  // 選択も解除する（残すと、同じ人が一覧に戻ったときに勝手に開く）
+  if (editingUserId !== null && !editingMember) setEditingUserId(null);
   const setDialogUser = (userId: string | null) => {
-    editor.clearError();
+    editor.clearMessages();
     setEditingUserId(userId);
   };
   const hardCount = reports.filter((r) => r.difficulty === "hard").length;
@@ -193,6 +199,11 @@ export default function RaidDetailPage({ params }: { params: Params }) {
       <main className="max-w-6xl w-full mx-auto px-4 py-6 grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
         <div className="grid gap-4 min-w-0">
           {!editingMember ? <EditErrorMessage error={editor.error} /> : null}
+          {!editingMember && editor.notice ? (
+            <p role="status" className="px-3 py-2 rounded bg-success-soft text-success-ink text-sm">
+              {editor.notice}
+            </p>
+          ) : null}
           {canJoin ? (
             <Card title="このレイドに参加">
               <JoinPanel

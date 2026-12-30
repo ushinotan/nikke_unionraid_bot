@@ -106,16 +106,24 @@ export async function readErrorCode(response: Response): Promise<string | null> 
   }
 }
 
-/** 操作を API Route に送る。成功なら null、失敗なら画面に出すエラーを返す（例外は投げない） */
-export async function sendRaidEdit(raidId: number, action: RaidEditAction): Promise<RaidEditError | null> {
+export type RaidEditResult =
+  | { ok: true; /** 取り消しに連動して参加者も削除された */ participantRemoved: boolean }
+  | { ok: false; error: RaidEditError };
+
+/** 操作を API Route に送る。失敗なら画面に出すエラーを返す（例外は投げない） */
+export async function sendRaidEdit(raidId: number, action: RaidEditAction): Promise<RaidEditResult> {
   const { method, path, body } = toRequest(raidId, action);
   try {
     const response = await fetch(path, {
       method,
       ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
     });
-    return response.ok ? null : describeEditError(response.status, await readErrorCode(response));
+    if (!response.ok) {
+      return { ok: false, error: describeEditError(response.status, await readErrorCode(response)) };
+    }
+    const result = (await response.json()) as { participantRemoved?: unknown };
+    return { ok: true, participantRemoved: result.participantRemoved === true };
   } catch {
-    return describeEditError(0, null);
+    return { ok: false, error: describeEditError(0, null) };
   }
 }

@@ -27,7 +27,7 @@ export function JoinPanel({
         initialScore={0}
         submitLabel="参加する"
         disabled={editor.busy}
-        onSubmit={(score) => void editor.run({ type: "register", userId, score })}
+        onSubmit={(score) => editor.run({ type: "register", userId, score })}
       />
       <div className="grid gap-2 content-start">
         <p className="text-xs font-medium text-ink-sub">3T 報告（自動で参加登録されます）</p>
@@ -70,6 +70,15 @@ export function EditMemberDialog({
     return editor.run(action);
   };
 
+  // 確認文は残りの報告で変わるため、Discord などでの変更を取り込んでから出す
+  const startCancelReport = async (difficulty: Difficulty) => {
+    setSaved(false);
+    const reported = await editor.checkLatest((latest) =>
+      latest.reports.some((r) => r.userId === userId && r.difficulty === difficulty && r.threeT === 1)
+    );
+    if (reported) setConfirmation({ kind: "report", difficulty });
+  };
+
   const confirm = async () => {
     if (!confirmation) return;
     await run(
@@ -87,13 +96,13 @@ export function EditMemberDialog({
         submitLabel={member.score === null ? "参加登録" : "保存"}
         disabled={editor.busy}
         onSubmit={async (score) => {
-          setSaved(
-            await run(
-              member.score === null
-                ? { type: "register", userId, username, score }
-                : { type: "updateScore", userId, score }
-            )
+          const ok = await run(
+            member.score === null
+              ? { type: "register", userId, username, score }
+              : { type: "updateScore", userId, score }
           );
+          setSaved(ok);
+          return ok;
         }}
       />
       <p role="status" className="text-sm text-success-ink empty:hidden">
@@ -114,7 +123,7 @@ export function EditMemberDialog({
                 disabled={editor.busy}
                 onClick={() =>
                   reported
-                    ? setConfirmation({ kind: "report", difficulty })
+                    ? void startCancelReport(difficulty)
                     : void run({ type: "report", userId, username, difficulty })
                 }
               >

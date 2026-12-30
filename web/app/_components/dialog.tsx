@@ -30,6 +30,8 @@ export function Dialog({
       aria-labelledby={titleId}
       className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] rounded-md border border-line bg-surface text-ink backdrop:bg-ink/50"
       onCancel={(event) => {
+        // React の onCancel は、ネイティブの cancel と違い、中に重ねた確認ダイアログの分も届く
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onClose();
       }}
