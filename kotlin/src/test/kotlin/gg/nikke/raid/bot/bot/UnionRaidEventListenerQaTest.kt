@@ -45,7 +45,7 @@ class UnionRaidEventListenerQaTest {
         ) {
             override fun reportThreeTurn(
                 raidId: Int, userId: Long, username: String, difficulty: Difficulty, now: java.time.OffsetDateTime,
-                allowFinished: Boolean,
+                allowFinished: Boolean, keepExistingReport: Boolean,
             ) = report()
 
             override fun cancelThreeTurnReports(

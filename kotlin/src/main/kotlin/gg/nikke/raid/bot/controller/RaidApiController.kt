@@ -176,7 +176,7 @@ class RaidApiController(
     }
 
     /**
-     * 3T 報告を記録する（参加していなければ参加者にも登録する）
+     * 3T 報告を記録する（参加していなければ参加者にも登録する）。報告済みなら保存済みの名前と報告時刻は変えない
      *
      * @param raidId レイドID
      * @param body `{ "userId": "<文字列>", "username": "...", "difficulty": "normal" | "hard" }`
@@ -194,6 +194,7 @@ class RaidApiController(
             username = request.username,
             difficulty = request.difficulty,
             allowFinished = true,
+            keepExistingReport = true,
         ).fold(
             onSuccess = { ResponseEntity.ok(it.toDto()) },
             onFailure = { domainErrorResponse(it, "reportThreeTurn", raidId) },

@@ -9,7 +9,7 @@
 |---|---|
 | `createRaid` | 期間 1 時間以上、進行中レイドが無いことを確認して作成 |
 | `finishRaid` | 順位かパーセンテージ（どちらか一方、範囲チェックあり）を記録して終了 |
-| `reportThreeTurn` | `@Transactional`。`allowFinished=true`（API のみ）で終了済みレイドも可。レイド行をロックし、3凸報告を保存して、未参加なら score 0 で自動参加（`insertParticipantIfAbsent`。既存参加者の `username`・`score`・`joined_at` は変えない）。`ThreeTurnReportResult(alreadyReported, participantRegistered)` |
+| `reportThreeTurn` | `@Transactional`。`allowFinished=true`（API のみ）で終了済みレイドも可。`keepExistingReport=true`（API のみ）なら、報告済みのとき保存済みの名前と報告時刻を変えない。レイド行をロックし、3凸報告を保存して、未参加なら score 0 で自動参加（`insertParticipantIfAbsent`。既存参加者の `username`・`score`・`joined_at` は変えない）。`ThreeTurnReportResult(alreadyReported, participantRegistered)` |
 | `ensureRaidActive` | レイドが存在し、終了していないことを確認 |
 | `hasReported` / `findReportedDifficulties` | 報告済みの難易度を調べる |
 | `cancelThreeTurnReports` | `@Transactional`。終了済みレイドは不可（`allowFinished=true` の API 経由なら可）。実際に報告済みの難易度だけ削除し、取り消し後に `is_3t=1` の報告が 0 件で、かつ実際に取り消した場合のみ参加者も削除（手動登録・スコアも消える）。`ThreeTurnCancelResult(cancelled, participantRemoved)` |
