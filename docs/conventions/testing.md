@@ -50,10 +50,11 @@ cd web && npm run lint && npm run build
 - テストデータは小さなヘルパー関数で組み立てる（例: `sessionWith(guild)`）。
 - **推奨**: テストしたい処理は Next.js の Request / Response に依存しない純粋関数として `lib/` に切り出す（例: `authorizeRaidEdit` を `requireRaidEditPermission` から分けている）。
 - 共有フィクスチャは `web/__tests__/helpers/` に置く（`.test.ts` で終わらせない）。`raid-edit-fixtures.ts` に 本人（`selfMember`）/ 本人以外の一般メンバー（`otherMember`）/ 特権（`privilegedMember`、`ownerMember`）/ 所属外（`outsider`）のセッション（凍結済み。`loggedInAt` は固定時刻 `NOW`。期限切れの確認には `EXPIRED` を使う）と `mockBackend` がある。`mockBackend` は `global.fetch` を差し替えるので、`afterEach` で必ず元に戻す。`GET /api/raids/{id}` は `setRaid` のレイドと ID が一致したときだけ返し、それ以外の応答は `respond(method, path, { status, body })` で決める（例: 参加者レコードの持ち主を他人にして 403 を確かめる）。
+- route handler は `helpers/route-harness.ts` の `callRoute` で、本物のセッション Cookie を付けて呼ぶ（`cookies()` のためのスコープを作る）。**このファイルは route より先に import する**（後だと `AsyncLocalStorage` が無いというエラーになる）。ルートは実際の時計で動くので、ペルソナは `loggedInNow()` を通して渡す。
 - 書き込みルートのテストは 本人・本人以外の一般メンバー・特権・所属外 の 4 パターンを書き、403 のときバックエンドへ書き込みが呼ばれていない（`writes` が空）ことも確かめる。
 - `write-route-guard.test.ts` は `app/` 配下の `route.(ts|tsx|js|jsx|mjs|mts)` を TypeScript の AST で検査する。
   - 書き込みメソッドのハンドラーは `export async function` の形で書き、ハンドラー直下に `const auth = await requireRaidEditPermission(...)` と、その直後の `if (!auth.ok) return auth.response;` を置く（入れ子の関数・try の中・文字列の中は数えない）。
-  - ガードより前に呼べるのは `getSession`、ID の検証、入力の読み取り（`request.json()`、`params` など）、GET の `fetchFromBackend`（レコードの持ち主を調べるため）だけ。読み取り用の lib ヘルパーを足すときは、テスト内の `SAFE_CALLS_BEFORE_GUARD` に追加する。
+  - ガードより前に呼べるのは `getSession`、ID の検証、入力の読み取り（`request.json()`、`params`、`readRaidWriteBody` など）、GET の `fetchFromBackend`（レコードの持ち主を調べるため）だけ。読み取り用の lib ヘルパーを足すときは、テスト内の `SAFE_CALLS_BEFORE_GUARD` に追加する。
   - 書き込みメソッドのハンドラーの外（GET ハンドラーやモジュール直下の関数）で、GET 以外の `fetchFromBackend` / `fetch` を呼ぶと失敗する。
     - method が読めない呼び出しは書き込みとみなす。GET とみなすのは、第 2 引数が無いか、オブジェクトリテラルで `method` キーが無いと確かめられたときだけ（省略記法の `{ method }`・計算キー・スプレッドは書き込み扱い）。
     - `fetch` は `new Request(url, { method })` を渡せるため、常に書き込みとみなす。ホストまで文字列リテラルで書いた `https://` URL（`` `https://discord.com/...${x}` `` を含む）への `fetch` だけは外部 API として除く。
