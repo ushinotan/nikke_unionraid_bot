@@ -123,6 +123,8 @@ class RaidDomainService(
      * @param now 報告の時刻（デフォルトは現在のUTC時刻）
      * @param allowFinished `true` なら終了済みレイドでも報告できる。`true` にするのは、終了済みレイドを操作してよいかを
      *   呼び出し側（Web の BFF の権限判定）が確かめた場合だけ。Discord からは渡さない（既定の `false`）
+     * @param keepExistingReport `true` なら、3T 報告済みのとき保存済みの `username` と `reportedAt` を変えない
+     *   （Web が送る名前はサーバーのニックネームではないため）。`false` なら再報告として上書きする（Discord の仕様）
      * @return 報告結果を含む `Result`。レイドが存在しない場合は `RaidNotFound`、`allowFinished` が `false` で終了済みの場合は `RaidAlreadyFinished`
      * @throws IllegalStateException トランザクションの外で呼ばれた場合
      */
@@ -134,33 +136,37 @@ class RaidDomainService(
         difficulty: Difficulty,
         now: OffsetDateTime = TimeUtils.utcNow(),
         allowFinished: Boolean = false,
+        keepExistingReport: Boolean = false,
     ): Result<ThreeTurnReportResult> {
         val lock = if (allowFinished) lockRaid(raidId) else lockActiveRaid(raidId)
         lock.onFailure { return Result.failure(it) }
 
-        val alreadyReported = raidReportRepository.findRaidReport(raidId, userId, difficulty.value) != null
+        val existing = raidReportRepository.findRaidReport(raidId, userId, difficulty.value)
+        val kept = existing?.takeIf { keepExistingReport && it.is3t == 1 }
 
-        raidReportRepository.saveRaidReport(
-            RaidReport(
-                raidId = raidId,
-                userId = userId,
-                username = username,
-                difficulty = difficulty.value,
-                reportedAt = now,
+        if (kept == null) {
+            raidReportRepository.saveRaidReport(
+                RaidReport(
+                    raidId = raidId,
+                    userId = userId,
+                    username = username,
+                    difficulty = difficulty.value,
+                    reportedAt = now,
+                )
             )
-        )
+        }
 
         val participantRegistered = raidParticipantRepository.insertParticipantIfAbsent(
             RaidParticipant(
                 raidId = raidId,
                 userId = userId,
-                username = username,
+                username = kept?.username ?: username,
                 score = 0,
                 joinedAt = now,
             )
         ) == 1L
 
-        return Result.success(ThreeTurnReportResult(alreadyReported, participantRegistered))
+        return Result.success(ThreeTurnReportResult(alreadyReported = existing != null, participantRegistered))
     }
 
     /**
